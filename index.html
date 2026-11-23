@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FFFFFF">
+  <script>
+    try {
+      const theme = localStorage.getItem("little-return-theme");
+      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
   <title>Little Return — A little time for what you love</title>
   <link rel="icon" type="image/svg+xml" href="assets/little-return-icon.svg">
   <link rel="stylesheet" href="styles.css">
@@ -14,6 +20,9 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <a class="brand" href="./"><img class="brand-mark" src="assets/little-return-icon.svg" width="48" height="48" alt=""><span>Little Return<small>A little time for what you love.</small></span></a>
+    <button id="theme-toggle" class="secondary" type="button" aria-pressed="false" aria-label="Dark mode" title="Dark mode" hidden>
+      <span id="theme-icon" aria-hidden="true">☾</span>
+    </button>
     <details class="account">
       <summary><span class="dot" aria-hidden="true"></span><span id="account-label" class="account-label">Sign in</span></summary>
       <div class="account-content">
@@ -48,7 +57,7 @@
           <h1 id="setup-title" tabindex="-1">Make a little time for what you love</h1>
           <p class="lead">Little Return helps you take one small, doable step on a hobby, then pick it up again later.</p>
         </div>
-        <img src="assets/graphite-return-hero.png" width="1536" height="1024" alt="" decoding="async">
+        <div class="hero-art" aria-hidden="true"></div>
       </div>
 
       <form id="setup-form">
@@ -70,7 +79,7 @@
           <h1 id="home-title" tabindex="-1">Your projects</h1>
           <p class="lead">Continue where you left off, or start something new.</p>
         </div>
-        <img src="assets/graphite-return-hero.png" width="1536" height="1024" alt="" decoding="async">
+        <div class="hero-art" aria-hidden="true"></div>
       </div>
       <div class="project-tabs" role="tablist" aria-label="Your projects">
         <button id="tab-projects" type="button" role="tab" aria-selected="true" aria-controls="panel-projects" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6"/></svg><span>In progress</span><b id="projects-count" class="tab-count">0</b></button>

@@ -3,6 +3,33 @@
 const $ = id => document.getElementById(id);
 const KEY = "little-return-v1";
 
+const themePreference = window.matchMedia("(prefers-color-scheme: dark)");
+const themeRoot = document.documentElement;
+const themeToggle = $("theme-toggle");
+
+function updateThemeControl() {
+    const dark = themeRoot.dataset.theme ? themeRoot.dataset.theme === "dark" : themePreference.matches;
+    themeToggle.setAttribute("aria-pressed", String(dark));
+    $("theme-icon").textContent = dark ? "☀" : "☾";
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#1B1D1A" : "#FFFFFF";
+}
+
+themeToggle.onclick = () => {
+    const theme = themeToggle.getAttribute("aria-pressed") === "true" ? "light" : "dark";
+    themeRoot.dataset.theme = theme;
+    try { localStorage.setItem("little-return-theme", theme); } catch { /* Keep the choice for this visit. */ }
+    updateThemeControl();
+};
+themePreference.addEventListener("change", updateThemeControl);
+window.addEventListener("storage", event => {
+    if (event.key !== "little-return-theme") return;
+    if (event.newValue === "light" || event.newValue === "dark") themeRoot.dataset.theme = event.newValue;
+    else delete themeRoot.dataset.theme;
+    updateThemeControl();
+});
+updateThemeControl();
+themeToggle.hidden = false;
+
 const names = {
     drawing: "Drawing",
     reading: "Reading",
