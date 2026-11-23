@@ -301,7 +301,11 @@ button.danger { text-decoration: underline; text-underline-offset: .2em; }
 .goal-form-actions { border-top: 1px solid var(--line); padding-top: .85rem; }
 
 .project-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin-top: 1rem; }
-#project-folder-filter { width: auto; max-width: 100%; margin: 0; }
+.project-folder-cards { display: flex; flex: 1 0 100%; align-items: flex-start; flex-wrap: wrap; gap: .45rem; min-width: 0; }
+.project-folder-card { display: inline-flex; flex: 0 0 auto; min-width: 0; align-items: center; gap: .5rem; min-height: 44px; max-width: 100%; padding: .35rem .65rem; text-align: left; font-size: .875rem; }
+.project-folder-card > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-folder-card::before { content: ""; flex: 0 0 auto; width: .9rem; height: .65rem; border: 1px solid currentColor; border-radius: 1px; box-shadow: -.13rem -.16rem 0 -.05rem currentColor; opacity: .8; }
+.project-folder-card[aria-pressed="true"] { background: var(--tint); box-shadow: inset 0 0 0 1px var(--accent); }
 .project-views { display: flex; gap: .4rem; margin-inline-start: auto; }
 .project-views button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, var(--paper)); }
 .project-folder-label { width: fit-content; margin: 0 0 .7rem; padding: .1rem .45rem; background: var(--tint); border-radius: var(--control-r); font-size: .85rem; overflow-wrap: anywhere; }
@@ -318,3 +322,8 @@ button.danger { text-decoration: underline; text-underline-offset: .2em; }
   .project-list .card > button:first-of-type { grid-column: 2; grid-row: 1; margin: 0; }
 }
 #personalization-usage { margin: .5rem 0; }
+
+@media (max-width: 360px) {
+  .project-folder-card { font-size: .75rem; gap: 0; padding-inline: .5rem; }
+  .project-folder-card::before { display: none; }
+}

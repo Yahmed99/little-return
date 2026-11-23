@@ -546,11 +546,41 @@ for (const mode of ["grid", "list"]) {
 }
 setProjectLayout(projectLayout);
 
-$("project-folder-filter").onchange = event => {
-    folderFilter = event.target.value;
-    home();
-    $("project-folder-filter").focus();
-};
+function projectFolderNames() {
+    return [...new Set(state.sessions.map(item => item.folderName).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b));
+}
+
+function renderFolderCards() {
+    const container = $("project-folder-cards");
+    const folders = projectFolderNames();
+    const options = [["all", "All projects"], ["unfiled", "Unfiled"],
+        ...folders.map(name => [`folder:${name}`, name])];
+    if (!folders.length || !options.some(([value]) => value === folderFilter)) folderFilter = "all";
+    container.hidden = !folders.length;
+    container.replaceChildren();
+    if (!folders.length) return;
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    for (const [value, name] of options) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary project-folder-card";
+        button.title = name;
+        button.setAttribute("aria-label", name);
+        const label = document.createElement("span");
+        const characters = Array.from(segmenter.segment(name), part => part.segment);
+        label.textContent = characters.length > 15 ? `${characters.slice(0, 15).join("")}…` : name;
+        button.append(label);
+        button.setAttribute("aria-pressed", String(folderFilter === value));
+        button.onclick = () => {
+            if (folderFilter === value) return;
+            folderFilter = value;
+            home();
+            container.querySelector('[aria-pressed="true"]')?.focus();
+        };
+        container.append(button);
+    }
+}
 
 function home(tab = homeTab) {
     const goalDraft = readDraft(draftKey());
@@ -571,12 +601,7 @@ function home(tab = homeTab) {
         (a, b) => b.updated - a.updated
     );
 
-    const folders = [...new Set(sessions.map(item => item.folderName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const filter = $("project-folder-filter");
-    filter.replaceChildren(new Option("All folders", "all"), new Option("Unfiled", "unfiled"),
-        ...folders.map(name => new Option(name, `folder:${name}`)));
-    filter.value = folderFilter;
-    if (!filter.value) filter.value = folderFilter = "all";
+    renderFolderCards();
     const visible = sessions.filter(item => folderFilter === "all" ||
         folderFilter === (item.folderName ? `folder:${item.folderName}` : "unfiled"));
     const inProgress = visible.filter(item => !item.completedAt);
@@ -850,9 +875,7 @@ function renameControl(project, menu = null, trigger = null, onSaved = null, fie
         form.hidden = false;
         if (destination) {
             destination.replaceChildren(new Option("Unfiled", ""),
-                ...Array.from($("project-folder-filter").options)
-                    .filter(option => option.value.startsWith("folder:"))
-                    .map(option => new Option(option.text, option.value)),
+                ...projectFolderNames().map(name => new Option(name, `folder:${name}`)),
                 new Option("Create new folder…", "new"));
             destination.value = current.folderName ? `folder:${current.folderName}` : "";
             input.value = "";

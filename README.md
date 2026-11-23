@@ -111,6 +111,6 @@ Expect `204` and `Access-Control-Allow-Origin: http://127.0.0.1:5500`. A Supabas
 
 ## Project folders and layouts
 
-Use a project's **⋯ → Move to folder** action to select an existing folder, choose **Create new folder** to type a name, or choose **Unfiled** to remove the folder assignment. The Folder filter and Grid/List toggle work in both In progress and Finished. Layout preference is stored on this browser, and signed-in project folders sync with the project.
+Use a project's **⋯ → Move to folder** action to select an existing folder, choose **Create new folder** to type a name, or choose **Unfiled** to remove the folder assignment. The folder cards and Grid/List toggle work in both In progress and Finished. Layout preference is stored on this browser, and signed-in project folders sync with the project.
 
 The goal screen shows authenticated daily AI usage and the local reset time. Usage checks do not count as attempts. To enable cloud folders and live usage, apply [the folders and usage migration](supabase/migrations/20261123000100_project_folders_and_goal_usage.sql) after the original quota migration, then redeploy `personalize-goal` and publish the frontend.
