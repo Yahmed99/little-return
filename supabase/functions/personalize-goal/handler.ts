@@ -119,28 +119,29 @@ export function createGoalHandler(config: Config, fetcher = fetch) {
         const respond = (status: number, body: object) => Response.json(body, { status, headers });
         if (origin && !config.origins.includes(origin)) return respond(403, { code: "origin" });
         if (origin) headers.set("Access-Control-Allow-Origin", origin);
-        headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+        headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
         headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info");
         headers.set("Access-Control-Expose-Headers", "Retry-After");
         if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-        if (request.method !== "POST") {
-            headers.set("Allow", "POST, OPTIONS");
+        const usageOnly = request.method === "GET";
+        if (!usageOnly && request.method !== "POST") {
+            headers.set("Allow", "GET, POST, OPTIONS");
             return respond(405, { code: "method" });
         }
 
         const authorization = request.headers.get("authorization");
         if (!authorization || !/^Bearer [^\s]+$/i.test(authorization)) return respond(401, { code: "sign_in" });
-        if (!config.supabaseUrl || !config.anonKey || !config.serviceKey || !config.openAIKey) {
+        if (!config.supabaseUrl || !config.anonKey || !config.serviceKey || (!usageOnly && !config.openAIKey)) {
             return respond(503, { code: "unavailable" });
         }
-        if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
-            Number(request.headers.get("content-length")) > MAX_BODY) {
+        if (!usageOnly && (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
+            Number(request.headers.get("content-length")) > MAX_BODY)) {
             return respond(400, { code: "invalid_input" });
         }
         const deadline = AbortSignal.timeout(12000);
-        const input = await readInput(request, deadline);
+        const input = usageOnly ? null : await readInput(request, deadline);
         if (deadline.aborted) return respond(504, { code: "timeout" });
-        if (!input) return respond(400, { code: "invalid_input" });
+        if (!usageOnly && !input) return respond(400, { code: "invalid_input" });
         try {
             // Auth verifies the access token for this project, regardless of its JWT signing key type.
             const auth = await fetcher(`${config.supabaseUrl}/auth/v1/user`, {
@@ -155,7 +156,8 @@ export function createGoalHandler(config: Config, fetcher = fetch) {
                 return respond(401, { code: "sign_in" });
             }
 
-            const quota = await fetcher(`${config.supabaseUrl}/rest/v1/rpc/consume_goal_api_quota`, {
+            const operation = usageOnly ? "get_goal_api_usage" : "consume_goal_api_quota";
+            const quota = await fetcher(`${config.supabaseUrl}/rest/v1/rpc/${operation}`, {
                 method: "POST",
                 headers: {
                     apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`,
@@ -166,6 +168,11 @@ export function createGoalHandler(config: Config, fetcher = fetch) {
             });
             if (!quota.ok) return respond(503, { code: "unavailable" });
             const wait = await quota.json();
+            if (usageOnly) {
+                if (!record(wait) || !nonnegativeInteger(wait.used) || !nonnegativeInteger(wait.limit) ||
+                    typeof wait.resetsAt !== "string") return respond(503, { code: "unavailable" });
+                return respond(200, { used: wait.used, limit: wait.limit, resetsAt: wait.resetsAt });
+            }
             if (!Number.isSafeInteger(wait) || wait < 0) return respond(503, { code: "unavailable" });
             if (wait) {
                 headers.set("Retry-After", String(wait));

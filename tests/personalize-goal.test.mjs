@@ -60,7 +60,7 @@ test("restricts browser origins and rejects missing auth, unsupported methods, a
     assert.equal(preflight.headers.get("access-control-allow-origin"), "http://localhost:8000");
     assert.equal((await handler(request(idea, { Origin: "https://wrong.test" }))).status, 403);
     assert.equal((await handler(request(idea, { Authorization: "" }))).status, 401);
-    assert.equal((await handler(request(idea, {}, "GET"))).status, 405);
+    assert.equal((await handler(request(idea, {}, "PUT"))).status, 405);
     assert.equal((await handler(request({ ...idea, idea: "x".repeat(200000) }))).status, 400);
     assert.equal(calls.length, 0);
 });
@@ -142,4 +142,15 @@ test("accepts bounded continuing-project context and rejects nested extra fields
         { ...project, completedGoalCount: 9, recentGoals: Array(9).fill(recentGoals[0]) },
         { ...project, elapsedSeconds: -1 }
     ]) assert.equal(validateInput({ ...input, project: invalid }), null);
+});
+
+test("usage reads are authenticated and never reserve a prompt", async () => {
+    const usage = { used: 4, limit: 10, resetsAt: "2026-11-24T00:00:00+00:00" };
+    const { handler, calls } = setup({ quota: Response.json(usage) });
+    const response = await handler(request(undefined, {}, "GET"));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), usage);
+    assert.equal(calls.length, 2);
+    assert.match(calls[1].url, /get_goal_api_usage$/);
+    assert.deepEqual(JSON.parse(calls[1].options.body), { caller_id: accountId });
 });

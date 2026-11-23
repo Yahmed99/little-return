@@ -23,7 +23,7 @@ function setup() {
         user: owner,
         client: { auth: { getSession: async () => ({ data: { session: { user: owner, access_token: "user-token" } } }) } },
         draft: { hobby: "reading", minutes: 20, idea: "A book", note: "Private note", photo: "Private photo" },
-        checkpointGoal() {},
+        checkpointGoal() {}, refreshGoalUsage() {},
         fetch: (url, options) => new Promise(resolve => calls.push({ url, options, resolve }))
     });
     vm.runInContext(personalization, context);

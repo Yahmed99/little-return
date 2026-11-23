@@ -78,9 +78,18 @@
         <button id="tab-gallery" type="button" role="tab" aria-selected="false" aria-controls="panel-gallery" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg><span>Finished</span><b id="gallery-count" class="tab-count">0</b></button>
       </div>
 
+      <div id="project-toolbar" class="project-toolbar">
+        <label for="project-folder-filter">Folder</label>
+        <select id="project-folder-filter"></select>
+        <div class="project-views" role="group" aria-label="Project layout">
+          <button id="project-grid-view" type="button" class="secondary" aria-pressed="true">Grid</button>
+          <button id="project-list-view" type="button" class="secondary" aria-pressed="false">List</button>
+        </div>
+      </div>
       <section id="panel-projects" class="tab-panel" role="tabpanel" aria-labelledby="tab-projects" tabindex="0">
         <button id="resume-goal-draft" type="button" class="secondary" hidden>Resume goal draft</button>
         <div id="saved" class="grid" aria-label="Projects in progress"></div>
+        <p id="folder-projects-empty" class="hint" hidden>No in-progress projects in this folder.</p>
         <div id="saved-empty" class="empty">
           <h2>Start your first project</h2>
           <p>A <strong>project</strong> is what you’re working on, like “Garden sketches”. A <strong>goal</strong> is one small step you can do today.</p>
@@ -125,6 +134,7 @@
 
       <section id="panel-gallery" class="tab-panel" role="tabpanel" aria-labelledby="tab-gallery" tabindex="0" hidden>
         <h2 id="gallery-title">Finished projects</h2>
+        <p id="folder-gallery-empty" class="hint" hidden>No finished projects in this folder.</p>
         <div id="completed-empty" class="empty">
           <p>No finished projects yet.</p>
           <p class="hint">When a whole project is done, it moves here with a record of your goals and time.</p>
@@ -179,6 +189,7 @@
               </div>
             </details>
           </div>
+          <p id="personalization-usage" class="hint" hidden></p>
           <p id="personalization-status" class="hint" role="status"></p>
           <div id="personalization-preview" hidden>
             <p id="personalization-text" class="preserve"></p>

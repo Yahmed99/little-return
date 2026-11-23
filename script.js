@@ -85,6 +85,12 @@ let saveRevision = 0;
 const volatileDrafts = new Map();
 let guestCount = 0;
 let homeTab = "projects";
+let folderFilter = "all";
+let projectLayout = "grid";
+try {
+    if (localStorage.getItem("little-return-project-view") === "list") projectLayout = "list";
+} catch { /* Use the default layout. */ }
+let usageRequest = null;
 let timerInterval = null;
 let timerCheckpoint = null;
 let timerLockRequest = null;
@@ -251,6 +257,7 @@ function fromRow(row) {
         photo: "",
         updated: Date.parse(row.updated_at),
         projectName: row.project_name || "",
+        folderName: row.folder_name,
         taskHistory: row.task_history || [],
         elapsedSeconds: row.elapsed_seconds || 0,
         goalCompleted: !!row.goal_completed,
@@ -337,6 +344,7 @@ async function persistCloud(session, owner) {
         goal_completed: !!session.goalCompleted, completed_at: session.completedAt || null,
         last_save_id: session.saveId
     };
+    if (session.folderName !== undefined) row.folder_name = session.folderName;
     const table = client.from("sessions");
     const request = session.updated_at
         ? table.update(row).eq("id", session.id).eq("user_id", owner.id).eq("updated_at", session.updated_at)
@@ -422,6 +430,9 @@ for (const id of ["status", "error"]) $(id).onclick = () => say();
 
 function show(id) {
     resetPersonalization();
+    usageRequest?.abort();
+    usageRequest = null;
+    $("personalization-usage").hidden = true;
     if (id === "goal-screen") {
         $("personalization-options").open = false;
         $("personalization-options-label").textContent = draft.nextGoal ? "Edit hint or see what’s shared" : "What’s shared";
@@ -435,6 +446,7 @@ function show(id) {
 
     window.scrollTo(0, 0);
     $(id).querySelector("h1").focus({ preventScroll: true });
+    if (id === "goal-screen") refreshGoalUsage();
 }
 
 function commit(next) {
@@ -461,6 +473,7 @@ const homeTabs = ["projects", "new", "gallery"];
 function selectHomeTab(tab, focus = false) {
     if (!homeTabs.includes(tab)) return;
     homeTab = tab;
+    $("project-toolbar").hidden = tab === "new";
     for (const name of homeTabs) {
         const selected = name === tab;
         $("tab-" + name).setAttribute("aria-selected", String(selected));
@@ -489,6 +502,29 @@ document.querySelectorAll("[data-open-projects]").forEach(button => {
     button.onclick = () => selectHomeTab("projects", true);
 });
 
+function setProjectLayout(layout) {
+    projectLayout = layout;
+    $("saved").classList.toggle("project-list", layout === "list");
+    $("completed-projects").classList.toggle("project-list", layout === "list");
+    for (const mode of ["grid", "list"]) {
+        $("project-" + mode + "-view").setAttribute("aria-pressed", String(layout === mode));
+    }
+}
+
+for (const mode of ["grid", "list"]) {
+    $("project-" + mode + "-view").onclick = () => {
+        setProjectLayout(mode);
+        try { localStorage.setItem("little-return-project-view", mode); } catch { /* Use this visit's choice. */ }
+    };
+}
+setProjectLayout(projectLayout);
+
+$("project-folder-filter").onchange = event => {
+    folderFilter = event.target.value;
+    home();
+    $("project-folder-filter").focus();
+};
+
 function home(tab = homeTab) {
     const goalDraft = readDraft(draftKey());
     const started = goalDraft && state.sessions.some(project =>
@@ -508,7 +544,17 @@ function home(tab = homeTab) {
         (a, b) => b.updated - a.updated
     );
 
-    for (const session of sessions.filter(item => !item.completedAt)) {
+    const folders = [...new Set(sessions.map(item => item.folderName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const filter = $("project-folder-filter");
+    filter.replaceChildren(new Option("All folders", "all"), new Option("Unfiled", "unfiled"),
+        ...folders.map(name => new Option(name, `folder:${name}`)));
+    filter.value = folderFilter;
+    if (!filter.value) filter.value = folderFilter = "all";
+    const visible = sessions.filter(item => folderFilter === "all" ||
+        folderFilter === (item.folderName ? `folder:${item.folderName}` : "unfiled"));
+    const inProgress = visible.filter(item => !item.completedAt);
+
+    for (const session of inProgress) {
         const card = document.createElement("article");
         card.className = "card";
         card.dataset.hobby = session.hobby;
@@ -541,16 +587,21 @@ function home(tab = homeTab) {
         };
 
         const { header, editor } = projectControls(session, title);
-        card.append(header, note, lastNote, time, button, editor);
+        card.append(header);
+        if (session.folderName) card.append(projectFolderLabel(session.folderName));
+        card.append(note, lastNote, time, button, editor);
         if (session.conflict) card.append(conflictButton(session));
         $("saved").append(card);
     }
-    $("saved-empty").hidden = sessions.some(item => !item.completedAt);
+    $("saved-empty").hidden = folderFilter !== "all" || inProgress.length > 0;
+    $("folder-projects-empty").hidden = folderFilter === "all" || inProgress.length > 0;
 
-    const completed = sessions.filter(item => item.completedAt);
+    const completed = visible.filter(item => item.completedAt);
     renderCompletedProjects(completed);
-    $("projects-count").textContent = sessions.length - completed.length;
-    $("gallery-count").textContent = completed.length;
+    $("folder-gallery-empty").hidden = folderFilter === "all" || completed.length > 0;
+    const finishedCount = sessions.filter(item => item.completedAt).length;
+    $("projects-count").textContent = sessions.length - finishedCount;
+    $("gallery-count").textContent = finishedCount;
     selectHomeTab(tab);
     show("home");
 }
@@ -588,11 +639,20 @@ function renderCompletedProjects(projects) {
         open.textContent = "View project";
         open.onclick = () => openProjectDetails(project.id);
         const { header, editor } = projectControls(project, title);
-        card.append(header, meta, description, open, editor);
+        card.append(header);
+        if (project.folderName) card.append(projectFolderLabel(project.folderName));
+        card.append(meta, description, open, editor);
         if (project.conflict) card.append(conflictButton(project));
         gallery.append(card);
     }
-    $("completed-empty").hidden = projects.length > 0;
+    $("completed-empty").hidden = folderFilter !== "all" || projects.length > 0;
+}
+
+function projectFolderLabel(name) {
+    const label = document.createElement("p");
+    label.className = "project-folder-label";
+    label.textContent = name;
+    return label;
 }
 
 function conflictButton(project) {
@@ -678,8 +738,11 @@ function projectControls(project, title) {
     panel.className = "project-menu-panel";
     const editor = renameControl(project, menu, trigger);
     const rename = editor.firstElementChild;
+    const folder = renameControl(project, menu, trigger, null, "folderName");
+    const move = folder.firstElementChild;
+    editor.append(folder);
     const remove = deleteButton(project);
-    panel.append(rename);
+    panel.append(rename, move);
     if (!project.conflict) panel.append(remove);
     menu.append(trigger, panel);
     menu.onkeydown = event => {
@@ -696,29 +759,45 @@ function projectControls(project, title) {
     return { header, editor };
 }
 
-function renameControl(project, menu = null, trigger = null, onSaved = null) {
+function renameControl(project, menu = null, trigger = null, onSaved = null, field = "projectName") {
+    const isFolder = field === "folderName";
     const container = document.createElement("div");
     container.className = "project-rename";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "secondary";
-    button.id = `${onSaved ? "detail-rename" : "rename"}-${project.id}`;
-    button.textContent = "Rename project";
-    button.setAttribute("aria-label", `Rename ${project.projectName || project.idea || names[project.hobby] + " project"}`);
+    button.id = `${isFolder ? "folder" : onSaved ? "detail-rename" : "rename"}-${project.id}`;
+    button.textContent = isFolder ? "Move to folder" : "Rename project";
+    button.setAttribute("aria-label", `${isFolder ? "Move to folder for" : "Rename"} ${project.projectName || project.idea || names[project.hobby] + " project"}`);
     const form = document.createElement("form");
     form.hidden = true;
     const label = document.createElement("label");
-    label.textContent = "Project name";
+    label.textContent = isFolder ? "New folder name" : "Project name";
     const input = document.createElement("input");
     input.type = "text";
-    input.maxLength = 120;
-    input.required = true;
+    input.maxLength = isFolder ? 80 : 120;
+    input.required = !isFolder;
     label.append(input);
+    const destination = isFolder ? document.createElement("select") : null;
+    if (destination) {
+        const destinationLabel = document.createElement("label");
+        destinationLabel.textContent = "Destination folder";
+        destinationLabel.append(destination);
+        form.append(destinationLabel);
+        destination.onchange = () => {
+            const creating = destination.value === "new";
+            label.hidden = !creating;
+            input.disabled = !creating;
+            input.required = creating;
+            input.setCustomValidity("");
+            if (creating) input.focus();
+        };
+    }
     const actions = document.createElement("div");
     actions.className = "actions";
     const save = document.createElement("button");
     save.type = "submit";
-    save.textContent = "Save name";
+    save.textContent = isFolder ? "Move project" : "Save name";
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "quiet";
@@ -737,35 +816,52 @@ function renameControl(project, menu = null, trigger = null, onSaved = null) {
     button.onclick = () => {
         const current = state.sessions.find(item => item.id === project.id);
         if (!current) return;
-        input.value = current.projectName || current.idea || `${names[current.hobby]} project`;
+        input.value = isFolder ? current.folderName || "" : current.projectName || current.idea || `${names[current.hobby]} project`;
         input.setCustomValidity("");
         button.hidden = true;
         if (menu) menu.open = false;
         form.hidden = false;
-        input.focus();
-        input.select();
+        if (destination) {
+            destination.replaceChildren(new Option("Unfiled", ""),
+                ...Array.from($("project-folder-filter").options)
+                    .filter(option => option.value.startsWith("folder:"))
+                    .map(option => new Option(option.text, option.value)),
+                new Option("Create new folder…", "new"));
+            destination.value = current.folderName ? `folder:${current.folderName}` : "";
+            input.value = "";
+            destination.onchange();
+            destination.focus();
+        } else {
+            input.focus();
+            input.select();
+        }
     };
     form.onsubmit = async event => {
         event.preventDefault();
-        const name = input.value.trim();
-        if (!name || name.length > 120) {
-            input.setCustomValidity("Enter a project name between 1 and 120 characters.");
+        const typing = !destination || destination.value === "new";
+        const name = typing ? input.value.trim() : destination.value.replace(/^folder:/, "");
+        if ((!name && typing) || name.length > input.maxLength) {
+            input.setCustomValidity(isFolder ? "Enter a folder name between 1 and 80 characters." : "Enter a project name between 1 and 120 characters.");
             input.reportValidity();
             return;
         }
-        if (saving) { say("Wait for the current save to finish before renaming.", true); return; }
+        if (saving) { say("Wait for the current save to finish before editing this project.", true); return; }
         const current = state.sessions.find(item => item.id === project.id);
         if (!current) return;
-        if (name === current.projectName) { close(); return; }
+        if (name === (current[field] || "")) { close(); return; }
         save.disabled = cancel.disabled = input.disabled = true;
+        if (destination) destination.disabled = true;
         try {
-            const result = await saveSession({ ...current, projectName: name, updated: Date.now() });
+            const result = await saveSession({ ...current, [field]: name, updated: Date.now() });
             if (!result) return;
+            if (isFolder) folderFilter = name ? `folder:${name}` : "unfiled";
             if (onSaved) await onSaved();
             else home(current.completedAt ? "gallery" : "projects");
             document.getElementById((trigger || button).id)?.focus();
         } finally {
-            save.disabled = cancel.disabled = input.disabled = false;
+            save.disabled = cancel.disabled = false;
+            input.disabled = !typing;
+            if (destination) destination.disabled = false;
         }
     };
     actions.append(save, cancel);
@@ -1096,6 +1192,39 @@ $("cancel-setup").onclick = () => {
     home();
 };
 
+async function refreshGoalUsage() {
+    if (!client || !user || $("goal-screen").hidden) return;
+    usageRequest?.abort();
+    const request = new AbortController();
+    const owner = user.id;
+    usageRequest = request;
+    const meter = $("personalization-usage");
+    try {
+        const { data, error } = await client.auth.getSession();
+        if (error || data?.session?.user.id !== owner || request.signal.aborted) return;
+        const { url, anonKey } = window.SUPABASE_CONFIG;
+        const response = await fetch(`${url.replace(/\/$/, "")}/functions/v1/personalize-goal`, {
+            headers: { apikey: anonKey, Authorization: `Bearer ${data.session.access_token}` },
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
+        });
+        if (!response.ok) throw new Error("Usage unavailable");
+        const { used, limit, resetsAt } = await response.json();
+        if (usageRequest !== request) return;
+        const reset = new Date(resetsAt);
+        if (!Number.isSafeInteger(used) || used < 0 || !Number.isSafeInteger(limit) || limit <= 0 ||
+            !Number.isFinite(reset.getTime())) throw new Error("Invalid usage");
+        const time = reset.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+        meter.textContent = `${used} of ${limit} AI attempts used today. Resets ${time}.`;
+        meter.hidden = false;
+    } catch {
+        if (usageRequest !== request) return;
+        meter.textContent = "AI usage is temporarily unavailable.";
+        meter.hidden = false;
+    } finally {
+        if (usageRequest === request) usageRequest = null;
+    }
+}
+
 function resetPersonalization(status = "") {
     const request = personalizationRequest;
     personalizationRequest = null;
@@ -1109,6 +1238,7 @@ function resetPersonalization(status = "") {
 
 $("cancel-personalization").onclick = () => {
     resetPersonalization("Request canceled. Your goal is ready to edit.");
+    refreshGoalUsage();
     $("personalize-goal").focus();
 };
 $("keep-local-goal").onclick = () => {
@@ -1210,6 +1340,7 @@ $("personalize-goal").onclick = async () => {
             personalizationRequest = null;
             $("personalize-goal").disabled = false;
             $("cancel-personalization").hidden = true;
+            refreshGoalUsage();
         }
     }
 };
@@ -1323,8 +1454,10 @@ $("goal-form").onsubmit = async event => {
     const startingNewProject = !draft.nextGoal;
     const minutesField = $("next-goal-minutes");
     if (!startingNewProject && !minutesField.reportValidity()) return;
+    const current = state.sessions.find(item => item.id === draft.id);
     const session = {
         ...draft,
+        folderName: current?.folderName ?? draft.folderName,
         goal,
         minutes: startingNewProject ? draft.minutes : minutesField.valueAsNumber,
         id: draft.id || (draft.id = crypto.randomUUID()),
@@ -1702,6 +1835,7 @@ $("continue-project").onclick = () => {
     draft = {
         id: project.id,
         nextGoal: true,
+        folderName: project.folderName,
         updated_at: project.updated_at,
         created_at: project.created_at,
         hobby: project.hobby,
@@ -1901,6 +2035,7 @@ async function changeAccount(nextUser) {
     generation++;
     resetPersonalization();
     homeTab = "projects";
+    folderFilter = "all";
     resumeTimerOnVisible = false;
     user = nextUser;
     activeId = null;

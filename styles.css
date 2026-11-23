@@ -267,3 +267,22 @@ button.danger { text-decoration: underline; text-underline-offset: .2em; }
 #personalization-preview { padding: .85rem; border-left: 3px solid var(--accent); background: var(--tint); overflow-wrap: anywhere; }
 #personalization-text { margin: 0 0 .6rem; }
 .goal-form-actions { border-top: 1px solid var(--line); padding-top: .85rem; }
+
+.project-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin-top: 1rem; }
+#project-folder-filter { width: auto; max-width: 100%; margin: 0; }
+.project-views { display: flex; gap: .4rem; margin-inline-start: auto; }
+.project-views button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, var(--paper)); }
+.project-folder-label { width: fit-content; margin: 0 0 .7rem; padding: .1rem .45rem; background: var(--tint); border-radius: var(--control-r); font-size: .85rem; overflow-wrap: anywhere; }
+.project-list { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+#saved.project-list .card, #completed-projects.project-list .card { padding: .5rem .75rem .65rem; gap: .2rem; }
+.project-list .project-card-header { align-items: center; margin: 0; }
+.project-list .project-card-header h3 { font-size: 1rem; margin: 0; }
+.project-list .card > p { margin: 0; font-size: .875rem; }
+.project-list .card .preserve { max-height: 2.8em; margin: 0; }
+.project-list .card > button { margin-top: .25rem; padding: .3rem .7rem; min-height: 44px; }
+@media (min-width: 640px) {
+  .project-list .card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; align-items: start; }
+  .project-list .card > :not(button) { grid-column: 1; }
+  .project-list .card > button:first-of-type { grid-column: 2; grid-row: 1; margin: 0; }
+}
+#personalization-usage { margin: .5rem 0; }
